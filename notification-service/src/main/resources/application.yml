@@ -1,0 +1,95 @@
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notification}
+    username: ${DB_USER:payments}
+    password: ${DB_PASSWORD:payments}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:29092}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
+      max-poll-records: 100
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      concurrency: ${LISTENER_CONCURRENCY:2}
+      ack-mode: record
+
+server:
+  port: 8080
+  shutdown: graceful
+
+app:
+  outbox:
+    enabled: false
+  dispatcher:
+    interval-ms: 300
+    batch-size: 50
+    lease: PT60S
+    max-attempts: ${WEBHOOK_MAX_ATTEMPTS:10}
+    base-backoff: PT2S
+    max-backoff: PT5M
+  webhook:
+    connect-timeout: PT2S
+    read-timeout: PT5S
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      # One breaker per merchant ("webhook-<merchantId>"): a merchant that is down does not slow down the others.
+      merchant:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 3s
+        slow-call-rate-threshold: 80
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:
+          - com.payments.notification.delivery.PermanentWebhookException
+  retry:
+    configs:
+      # Quick in-call retries; longer pauses are handled by rescheduling the delivery in the database.
+      merchant:
+        max-attempts: 3
+        wait-duration: 300ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - com.payments.notification.delivery.PermanentWebhookException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,circuitbreakers,retries
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        webhook.delivery.lag: true
+        http.client.requests: true
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+  level:
+    com.payments: INFO

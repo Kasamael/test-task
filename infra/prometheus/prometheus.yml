@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+# dns_sd: Docker DNS returns every replica of a compose service, so scaled replicas are scraped automatically.
+scrape_configs:
+  - job_name: gateway-service
+    metrics_path: /actuator/prometheus
+    dns_sd_configs: [{ names: [gateway-service], type: A, port: 8080, refresh_interval: 10s }]
+  - job_name: processing-service
+    metrics_path: /actuator/prometheus
+    dns_sd_configs: [{ names: [processing-service], type: A, port: 8080, refresh_interval: 10s }]
+  - job_name: notification-service
+    metrics_path: /actuator/prometheus
+    dns_sd_configs: [{ names: [notification-service], type: A, port: 8080, refresh_interval: 10s }]
+  - job_name: merchant-mock
+    metrics_path: /actuator/prometheus
+    dns_sd_configs: [{ names: [merchant-mock], type: A, port: 8080, refresh_interval: 10s }]
+  - job_name: kafka-exporter
+    static_configs: [{ targets: ["kafka-exporter:9308"] }]

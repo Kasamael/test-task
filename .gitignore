@@ -1,0 +1,16 @@
+# Build output
+target/
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local documents, not part of the repository
+PLAN.md
+ТЗ 1.1.pdf

@@ -1,0 +1,11 @@
+**/target
+.idea
+*.iml
+.git
+infra
+scripts
+.mvn
+mvnw
+mvnw.cmd
+*.md
+*.pdf
